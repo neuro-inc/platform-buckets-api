@@ -6,6 +6,7 @@ from pathlib import Path
 
 from apolo_events_client import EventsClientConfig
 from apolo_kube_client import KubeClientAuthType, KubeConfig
+from neuro_admin_client import parse_admin_base_url
 from yarl import URL
 
 from .config import (
@@ -74,29 +75,7 @@ class EnvironConfigFactory:
 
     def _create_admin_url(self) -> URL | None:
         value = self._environ.get("NP_BUCKETS_API_PLATFORM_ADMIN_URL")
-        if not value:
-            return None
-
-        message = "Platform Admin requires an HTTP or HTTPS URL with a host."
-        if any(character.isspace() for character in value):
-            raise ValueError(message)
-        try:
-            url = URL(value)
-            host = url.host
-        except ValueError:
-            raise ValueError(message) from None
-        if url.scheme not in {"http", "https"} or not host:
-            raise ValueError(message)
-        if (
-            url.user is not None
-            or url.password is not None
-            or "?" in value
-            or "#" in value
-        ):
-            raise ValueError(
-                "Platform Admin URL must omit credentials, queries, and fragments."
-            )
-        return url
+        return parse_admin_base_url(value) if value else None
 
     def create_bucket_provider(
         self,
