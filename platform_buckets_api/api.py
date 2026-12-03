@@ -4,7 +4,7 @@ import logging
 import textwrap
 from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
 from contextlib import AsyncExitStack, asynccontextmanager
-from typing import Any, cast
+from typing import Any
 
 import aiobotocore.session
 import aiohttp
@@ -35,14 +35,14 @@ from aiohttp_apispec import (
     setup_aiohttp_apispec,
 )
 from aiohttp_security import check_authorized
-from aiohttp_security.api import AUTZ_KEY
 from apolo_kube_client import KubeClientSelector
 from azure.storage.blob.aio import BlobServiceClient
 from google.cloud.iam_credentials_v1 import IAMCredentialsAsyncClient
 from google.cloud.storage import Client as GCSClient
 from marshmallow import Schema, fields
+from neuro_admin_client import AdminClient
 from neuro_auth_client import AuthClient, Permission, User
-from neuro_auth_client.security import AuthPolicy, AuthScheme, setup_security
+from neuro_auth_client.security import AuthScheme, setup_security
 from neuro_logging import (
     init_logging,
     setup_sentry,
@@ -133,12 +133,10 @@ async def check_any_permissions(
     request: aiohttp.web.Request, permissions: list[Permission]
 ) -> None:
     user_name = await check_authorized(request)
-    auth_policy = cast(AuthPolicy, request.config_dict.get(AUTZ_KEY))
-    if not auth_policy:
-        raise RuntimeError("Auth policy not configured")
-
     try:
-        missing = await auth_policy.get_missing_permissions(user_name, permissions)
+        missing = await request.config_dict[
+            PERMISSIONS_SERVICE_KEY
+        ].get_missing_permissions(user_name, permissions)
     except aiohttp.ClientError as e:
         # re-wrap in order not to expose the client
         raise RuntimeError(e) from e
@@ -582,10 +580,11 @@ class BucketsApiHandler:
         )
         user = await _get_untrusted_user(request)
         checker = await self.permissions_service.get_perms_checker(user.name)
+        can_write = checker.can_write(bucket)
         if isinstance(bucket, UserBucket):
             credentials = await self.service.make_tmp_credentials(
                 bucket,
-                write=checker.can_write(bucket),
+                write=can_write,
                 requester=user.name,
             )
         elif isinstance(bucket, ImportedBucket):
@@ -596,7 +595,7 @@ class BucketsApiHandler:
             data={
                 "bucket_id": bucket.id,
                 "provider": bucket.provider_bucket.provider_type,
-                "read_only": not checker.can_write(bucket),
+                "read_only": not can_write,
                 "credentials": {
                     "bucket_name": bucket.provider_bucket.name,
                     **credentials,
@@ -1137,9 +1136,18 @@ async def create_app(
             )
 
             logger.info("Initializing PermissionsService")
+            admin_client = None
+            if config.admin_url is not None:
+                admin_client = await exit_stack.enter_async_context(
+                    AdminClient(
+                        base_url=config.admin_url,
+                        service_token=config.platform_auth.token,
+                    )
+                )
             permissions_service = PermissionsService(
                 auth_client=auth_client,
                 cluster_name=config.cluster_name,
+                admin_client=admin_client,
             )
             app[BUCKETS_APP_KEY][PERMISSIONS_SERVICE_KEY] = permissions_service
             app[CREDENTIALS_APP_KEY][PERMISSIONS_SERVICE_KEY] = permissions_service

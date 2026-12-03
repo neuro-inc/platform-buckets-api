@@ -6,6 +6,7 @@ from pathlib import Path
 
 from apolo_events_client import EventsClientConfig
 from apolo_kube_client import KubeClientAuthType, KubeConfig
+from neuro_admin_client import parse_admin_base_url
 from yarl import URL
 
 from .config import (
@@ -42,15 +43,24 @@ class EnvironConfigFactory:
         disable_creation = (
             self._environ.get("NP_BUCKETS_API_DISABLE_CREATION", "false") == "true"
         )
+        platform_auth = self._create_platform_auth()
+        admin_url = self._create_admin_url()
+        if admin_url is not None and (
+            platform_auth.url is None or not platform_auth.token
+        ):
+            raise ValueError(
+                "Platform Admin requires a Platform Auth URL and service token."
+            )
         return Config(
             server=self._create_server(),
-            platform_auth=self._create_platform_auth(),
+            platform_auth=platform_auth,
             kube=self.create_kube(),
             enable_docs=enable_docs,
             disable_creation=disable_creation,
             cluster_name=cluster_name,
             bucket_provider=self.create_bucket_provider(),
             events=self.create_events(cluster_name),
+            admin_url=admin_url,
         )
 
     def _create_server(self) -> ServerConfig:
@@ -62,6 +72,10 @@ class EnvironConfigFactory:
         url = self._get_url("NP_BUCKETS_API_PLATFORM_AUTH_URL")
         token = self._environ["NP_BUCKETS_API_PLATFORM_AUTH_TOKEN"]
         return PlatformAuthConfig(url=url, token=token)
+
+    def _create_admin_url(self) -> URL | None:
+        value = self._environ.get("NP_BUCKETS_API_PLATFORM_ADMIN_URL")
+        return parse_admin_base_url(value) if value else None
 
     def create_bucket_provider(
         self,

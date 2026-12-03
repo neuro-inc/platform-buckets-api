@@ -68,12 +68,50 @@ def test_create_default(cert_authority_path: str, token_path: str) -> None:
     )
 
 
+@pytest.mark.parametrize(
+    "admin_url",
+    [
+        "ftp://admin",
+        "http:/admin",
+        "http://platform admin",
+        "http://admin:secret@platform-admin",
+        "http://platform-admin?token=secret",
+        "http://platform-admin#secret",
+    ],
+)
+def test_reject_invalid_admin_url(admin_url: str) -> None:
+    environ = {
+        "NP_BUCKETS_API_PLATFORM_AUTH_URL": "http://platform-auth",
+        "NP_BUCKETS_API_PLATFORM_AUTH_TOKEN": TOKEN,
+        "NP_BUCKETS_API_PLATFORM_ADMIN_URL": admin_url,
+    }
+    with pytest.raises(ValueError, match="Platform Admin") as error:
+        EnvironConfigFactory(environ).create()
+    assert "secret" not in str(error.value)
+
+
+@pytest.mark.parametrize(
+    ("auth_url", "token"), [("-", TOKEN), ("http://platform-auth", "")]
+)
+def test_admin_requires_auth_and_service_token(auth_url: str, token: str) -> None:
+    environ = {
+        "NP_BUCKETS_API_PLATFORM_AUTH_URL": auth_url,
+        "NP_BUCKETS_API_PLATFORM_AUTH_TOKEN": token,
+        "NP_BUCKETS_API_PLATFORM_ADMIN_URL": "http://platform-admin/apis/admin/v1",
+    }
+    with pytest.raises(
+        ValueError, match="requires a Platform Auth URL and service token"
+    ):
+        EnvironConfigFactory(environ).create()
+
+
 def test_create_custom(cert_authority_path: str, token_path: str) -> None:
     environ: dict[str, Any] = {
         "NP_BUCKETS_API_HOST": "0.0.0.0",
         "NP_BUCKETS_API_PORT": 8080,
         "NP_BUCKETS_API_PLATFORM_AUTH_URL": "http://platformauthapi/api/v1",
         "NP_BUCKETS_API_PLATFORM_AUTH_TOKEN": "platform-auth-token",
+        "NP_BUCKETS_API_PLATFORM_ADMIN_URL": "http://platform-admin:8080/apis/admin/v1",
         "NP_BUCKETS_API_ENABLE_DOCS": "true",
         "NP_BUCKETS_API_DISABLE_CREATION": "true",
         "NP_CLUSTER_NAME": "test-cluster",
@@ -113,6 +151,7 @@ def test_create_custom(cert_authority_path: str, token_path: str) -> None:
             client_conn_pool_size=333,
         ),
         enable_docs=True,
+        admin_url=URL("http://platform-admin:8080/apis/admin/v1"),
         disable_creation=True,
         cluster_name="test-cluster",
         bucket_provider=AWSProviderConfig(
