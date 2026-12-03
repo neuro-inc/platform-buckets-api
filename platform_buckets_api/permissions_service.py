@@ -18,7 +18,7 @@ logger = logging.getLogger(__name__)
 def _handle_admin_errors() -> Iterator[None]:
     try:
         yield
-    except (ClientError, TimeoutError, ValueError, TypeError, KeyError) as exc:
+    except (ClientError, TimeoutError, ValueError) as exc:
         status = exc.status if isinstance(exc, ClientResponseError) else None
         logger.warning(
             "Admin permission request failed (%s, HTTP status %s).",
@@ -80,9 +80,10 @@ class PermissionsService:
             )
 
         with _handle_admin_errors():
-            if any("?" in perm.uri or "#" in perm.uri for perm in permissions):
-                raise ValueError("Permission URIs must omit queries and fragments.")
-            requested = [AdminPermission(perm.uri, perm.action) for perm in permissions]
+            requested = [
+                AdminPermission.from_raw_uri(perm.uri, perm.action)
+                for perm in permissions
+            ]
             missing = set(
                 await self._admin_client.get_missing_user_permissions(owner, requested)
             )
