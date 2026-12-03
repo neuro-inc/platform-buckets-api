@@ -42,15 +42,24 @@ class EnvironConfigFactory:
         disable_creation = (
             self._environ.get("NP_BUCKETS_API_DISABLE_CREATION", "false") == "true"
         )
+        platform_auth = self._create_platform_auth()
+        admin_url = self._create_admin_url()
+        if admin_url is not None and (
+            platform_auth.url is None or not platform_auth.token
+        ):
+            raise ValueError(
+                "Platform Admin requires a Platform Auth URL and service token."
+            )
         return Config(
             server=self._create_server(),
-            platform_auth=self._create_platform_auth(),
+            platform_auth=platform_auth,
             kube=self.create_kube(),
             enable_docs=enable_docs,
             disable_creation=disable_creation,
             cluster_name=cluster_name,
             bucket_provider=self.create_bucket_provider(),
             events=self.create_events(cluster_name),
+            admin_url=admin_url,
         )
 
     def _create_server(self) -> ServerConfig:
@@ -62,6 +71,32 @@ class EnvironConfigFactory:
         url = self._get_url("NP_BUCKETS_API_PLATFORM_AUTH_URL")
         token = self._environ["NP_BUCKETS_API_PLATFORM_AUTH_TOKEN"]
         return PlatformAuthConfig(url=url, token=token)
+
+    def _create_admin_url(self) -> URL | None:
+        value = self._environ.get("NP_BUCKETS_API_PLATFORM_ADMIN_URL")
+        if not value:
+            return None
+
+        message = "Platform Admin requires an HTTP or HTTPS URL with a host."
+        if any(character.isspace() for character in value):
+            raise ValueError(message)
+        try:
+            url = URL(value)
+            host = url.host
+        except ValueError:
+            raise ValueError(message) from None
+        if url.scheme not in {"http", "https"} or not host:
+            raise ValueError(message)
+        if (
+            url.user is not None
+            or url.password is not None
+            or "?" in value
+            or "#" in value
+        ):
+            raise ValueError(
+                "Platform Admin URL must omit credentials, queries, and fragments."
+            )
+        return url
 
     def create_bucket_provider(
         self,

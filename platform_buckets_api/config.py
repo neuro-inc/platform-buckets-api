@@ -116,3 +116,4 @@ class Config:
     events: EventsClientConfig | None = None
     enable_docs: bool = False
     disable_creation: bool = False
+    admin_url: URL | None = field(default=None, repr=False)

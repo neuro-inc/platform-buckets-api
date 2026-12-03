@@ -1,6 +1,9 @@
 from dataclasses import replace
+from unittest.mock import AsyncMock
 
 import pytest
+from neuro_admin_client import AdminClient
+from neuro_admin_client import Permission as AdminPermission
 from neuro_auth_client import (
     AuthClient,
     ClientAccessSubTreeView,
@@ -262,3 +265,55 @@ class TestPermissionsService:
         )
         assert not checker.can_read(fake_bucket)
         assert not checker.can_write(fake_bucket)
+
+    @pytest.mark.parametrize(
+        ("grant", "action", "can_read", "can_write"),
+        [
+            ("blob:", "manage", True, True),
+            ("blob://test-cluster", "read", True, False),
+            ("blob://test-cluster/test-org/test-project", "write", True, True),
+            ("blob://test-cluster/test-org/test-project/id", "read", True, False),
+            (
+                "blob://test-cluster/test-org/test-project/test-bucket",
+                "write",
+                True,
+                True,
+            ),
+            (
+                "blob://test-cluster/test-org/test-project/test-bucket-else",
+                "manage",
+                False,
+                False,
+            ),
+            (
+                "blob://test-cluster/test-org/test-project/id/child",
+                "manage",
+                False,
+                False,
+            ),
+            ("blob://test-cluster/test-org/test-project", "list", False, False),
+            ("blob://test-cluster-other/test-org/test-project", "manage", False, False),
+            ("blob://test-cluster/another-org/test-project", "manage", False, False),
+            ("blob://test-cluster/test-org/test-project-other", "manage", False, False),
+            ("storage://test-cluster/test-org/test-project", "manage", False, False),
+        ],
+    )
+    async def test_admin_checker(
+        self,
+        cluster_name: str,
+        mock_auth_client: MockAuthClient,
+        fake_bucket: UserBucket,
+        grant: str,
+        action: str,
+        can_read: bool,
+        can_write: bool,
+    ) -> None:
+        admin = AsyncMock(spec=AdminClient)
+        admin.get_user_permissions.return_value = [AdminPermission(grant, action)]
+        service = PermissionsService(mock_auth_client, cluster_name, admin_client=admin)
+
+        checker = await service.get_perms_checker(fake_bucket.owner)
+
+        assert checker.can_read(fake_bucket) is can_read
+        assert checker.can_write(fake_bucket) is can_write
+        admin.get_user_permissions.assert_awaited_once_with(fake_bucket.owner)
