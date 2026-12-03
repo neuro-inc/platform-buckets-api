@@ -580,10 +580,11 @@ class BucketsApiHandler:
         )
         user = await _get_untrusted_user(request)
         checker = await self.permissions_service.get_perms_checker(user.name)
+        can_write = checker.can_write(bucket)
         if isinstance(bucket, UserBucket):
             credentials = await self.service.make_tmp_credentials(
                 bucket,
-                write=checker.can_write(bucket),
+                write=can_write,
                 requester=user.name,
             )
         elif isinstance(bucket, ImportedBucket):
@@ -594,7 +595,7 @@ class BucketsApiHandler:
             data={
                 "bucket_id": bucket.id,
                 "provider": bucket.provider_bucket.provider_type,
-                "read_only": not checker.can_write(bucket),
+                "read_only": not can_write,
                 "credentials": {
                     "bucket_name": bucket.provider_bucket.name,
                     **credentials,
