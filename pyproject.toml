@@ -5,6 +5,7 @@ build-backend = "poetry_dynamic_versioning.backend"
 
 # Can be replaced to [project] when poetry-dynamic-versioning drops [tool.poetry] support in favor of [project] table.
 [tool.poetry]
+requires-poetry = "==2.5.2"
 name = "platform-buckets-api"
 version = "0.0.0"
 description = "Apolo platform buckets api"
