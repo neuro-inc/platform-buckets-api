@@ -12,7 +12,7 @@ jobs:
       with:
         ref: ${{ github.event.pull_request.head.sha }}
     - name: Setup Python and Poetry
-      uses: neuro-inc/reuse/.github/actions/setup-python-poetry@v26.11.0
+      uses: neuro-inc/reuse/.github/actions/setup-python-poetry@v26.12.0
     - name: Install dependencies
       run: make setup
     - name: Lint
@@ -29,7 +29,7 @@ jobs:
       with:
         ref: ${{ github.event.pull_request.head.sha }}
     - name: Setup Python and Poetry
-      uses: neuro-inc/reuse/.github/actions/setup-python-poetry@v26.11.0
+      uses: neuro-inc/reuse/.github/actions/setup-python-poetry@v26.12.0
     - name: Install dependencies
       run: make setup
     - name: Run unit tests
@@ -47,7 +47,7 @@ jobs:
       with:
         ref: ${{ github.event.pull_request.head.sha }}
     - name: Setup Python and Poetry
-      uses: neuro-inc/reuse/.github/actions/setup-python-poetry@v26.11.0
+      uses: neuro-inc/reuse/.github/actions/setup-python-poetry@v26.12.0
     - name: Install dependencies
       run: make setup
     - name: Install MC (minio client)
@@ -96,7 +96,7 @@ jobs:
       with:
         ref: ${{ github.event.pull_request.head.sha }}
     - name: Setup Python and Poetry
-      uses: neuro-inc/reuse/.github/actions/setup-python-poetry@v26.11.0
+      uses: neuro-inc/reuse/.github/actions/setup-python-poetry@v26.12.0
     - name: Install dependencies
       run: make setup
     - name: Login to ghcr.io
