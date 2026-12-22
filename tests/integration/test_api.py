@@ -1424,3 +1424,58 @@ class TestApi:
             headers=regular_user2.headers,
         ) as resp:
             assert resp.status == HTTPNotFound.status_code, await resp.text()
+
+    @pytest.mark.parametrize("scope", ["project", "org", "cluster"])
+    async def test_foreign_grant(
+        self,
+        buckets_api: BucketsApiEndpoints,
+        client: aiohttp.ClientSession,
+        regular_user: _User,
+        regular_user_factory: UserFactory,
+        make_bucket: BucketFactory,
+        auth_client: AuthClient,
+        admin_token: str,
+        cluster_name: str,
+        org_name: str,
+        project_name: str,
+        scope: str,
+    ) -> None:
+        bucket = await make_bucket("isolated", regular_user)
+        caller = await regular_user_factory(org_name="", project_name="")
+        cluster = "other-cluster" if scope == "cluster" else cluster_name
+        org = "other-org" if scope == "org" else org_name
+        project = "other-project" if scope == "project" else project_name
+        await auth_client.grant_user_permissions(
+            caller.name,
+            [Permission(f"blob://{cluster}/{org}/{project}", "write")],
+            admin_token,
+        )
+        url = buckets_api.bucket_url(bucket["id"])
+        params = {"org_name": org_name, "project_name": project_name}
+        for method, endpoint, body in [
+            ("GET", url, None),
+            ("GET", buckets_api.bucket_url("isolated"), None),
+            ("POST", buckets_api.bucket_make_tmp_credentials_url(bucket["id"]), None),
+            ("POST", buckets_api.bucket_sign_blob_url(bucket["id"]), {"key": "file"}),
+            ("POST", buckets_api.credentials_url, {"bucket_ids": [bucket["id"]]}),
+            ("PATCH", url, {"public": True}),
+            ("DELETE", url, None),
+        ]:
+            async with client.request(
+                method,
+                endpoint,
+                headers=caller.headers,
+                params=params,
+                json=body,
+            ) as resp:
+                assert resp.status == HTTPForbidden.status_code, await resp.text()
+        async with client.get(
+            buckets_api.buckets_url,
+            headers=caller.headers,
+            params=params,
+        ) as resp:
+            assert resp.status == HTTPOk.status_code, await resp.text()
+            assert await resp.json() == []
+        async with client.get(url, headers=regular_user.headers) as resp:
+            assert resp.status == HTTPOk.status_code, await resp.text()
+            assert (await resp.json())["public"] is False
