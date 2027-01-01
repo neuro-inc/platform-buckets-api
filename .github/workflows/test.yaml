@@ -41,6 +41,7 @@ jobs:
     timeout-minutes: 15
     env:
       MINIKUBE_DRIVER: none
+      KUBECTL_VERSION: 1.23.3
     steps:
     - name: Checkout commit
       uses: actions/checkout@v7
@@ -66,6 +67,17 @@ jobs:
         registry: ghcr.io
         username: ${{ github.actor }}
         password: ${{ github.token }}
+    - name: Install kubectl for the cluster version
+      run: |
+        curl --fail --silent --show-error --location \
+          --output "$RUNNER_TEMP/kubectl" \
+          "https://dl.k8s.io/release/v$KUBECTL_VERSION/bin/linux/amd64/kubectl"
+        curl --fail --silent --show-error --location \
+          --output "$RUNNER_TEMP/kubectl.sha256" \
+          "https://dl.k8s.io/release/v$KUBECTL_VERSION/bin/linux/amd64/kubectl.sha256"
+        echo "$(cat "$RUNNER_TEMP/kubectl.sha256")  $RUNNER_TEMP/kubectl" | sha256sum --check
+        sudo install "$RUNNER_TEMP/kubectl" /usr/local/bin/kubectl
+        kubectl version --client
     - name: Setup minikube
       run: |
         make install_k8s
