@@ -1,0 +1,10 @@
+{
+  "source_revision": "48a5d43f7b02e5c94b548a9f3d7e12923faac3bf",
+  "chart_version": "27.1.0-dev.53188381803",
+  "charts": [
+    {
+      "name": "platform-buckets",
+      "sha256": "ddfaa5171a2fa29b4b63a5015059cb489c9d288fee098448245c893dd9a02478"
+    }
+  ]
+}

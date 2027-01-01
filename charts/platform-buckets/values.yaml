@@ -1,0 +1,104 @@
+bucketProvider: {}
+#  type: "aws"  # "aws", "minio", "seaweedfs", "azure", "gcp", "emc_ecs", or "open_stack"
+#  aws:
+#    s3RoleArn:
+#    accessKeyId:
+#    secretAccessKey:
+#    regionName:
+#    endpointUrl:
+#  minio:
+#    url:
+#    publicUrl:
+#    accessKeyId:
+#    secretAccessKey:
+#    regionName:
+#  seaweedfs:
+#    url:
+#    publicUrl:
+#    accessKeyId:
+#    secretAccessKey:
+#    regionName:
+#  azure:
+#    url:
+#    credential:
+#  gcp:
+#    SAKeyJsonB64:
+#  emc_ecs:
+#    s3RoleUrn:
+#    accessKeyId:
+#    secretAccessKey:
+#    s3EndpointUrl:
+#    managementEndpointUrl:
+#  open_stack:
+#    accountId:
+#    password:
+#    endpointUrl:
+#    s3EndpointUrl:
+#    regionName:
+
+image:
+  repository: ghcr.io/neuro-inc/platformbucketsapi
+  tag: 27.1.0-dev.53188381803
+imagePullSecrets: []
+
+port: 8080
+
+replicas: 2
+
+securityContext:
+  enabled: false
+  runAsUser: 1001
+  runAsGroup: 1001
+  fsGroup: 1001
+  runAsNonRoot: true
+  allowPrivilegeEscalation: false
+  fsGroupChangePolicy: "OnRootMismatch"
+
+resources:
+  requests:
+    cpu: "0.1"
+    memory: 300Mi
+  limits:
+    cpu: "0.2"
+    memory: 600Mi
+
+ingress:
+  enabled: false
+  ingressClassName: ""
+  hosts: []
+  annotations: {}
+
+service:
+  annotations: {}
+
+secrets: []
+
+externalSecrets: []
+  # - name: platform-admin-secret
+  #   secretStoreName: vault-backend
+  #   secretStoreKind: ClusterSecretStore
+  #   data:
+  #     DATABASE_URL:
+  #       key: kv-v2/platform
+  #       property: DATABASE_URL
+  #     API_KEY:
+  #       key: kv-v2/platform
+  #       property: API_KEY
+
+sentry: {}
+
+annotations: {}
+
+platform:
+  clusterName: ""
+  authUrl: http://platform-auth:8080
+  adminUrl: ""
+  eventsUrl: http://platform-events:8080/apis/events
+  token: {}
+
+bucketNamespace: default
+
+enableDocs: false
+disableCreation: false
+
+priorityClassName: ""
